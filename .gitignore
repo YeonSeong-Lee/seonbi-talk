@@ -1,0 +1,29 @@
+# OMC operational/runtime artifacts (keep design specs only)
+.omc/*
+!.omc/specs/
+.omc/specs/*.tmp
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Env / secrets
+.env
+*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local profile data (privacy — never commit personal contact profiles)
+data/profiles.json
+~/.seonbi-talk/
