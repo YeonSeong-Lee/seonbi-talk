@@ -1,0 +1,43 @@
+[project]
+name = "seonbi-talk"
+version = "0.1.0"
+description = "카카오톡 격식 답변 추천 MCP 서버 — 존댓말 정확성 + 데일 카네기 설득 원칙 + 복붙 안전 보장"
+readme = "README.md"
+authors = [
+    { name = "yeonseong", email = "yeonseong.dev@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=0.68.0",
+    "bcrypt>=5.0.0",
+    "mcp[cli]>=1.9.0",
+    "pydantic>=2.9",
+    "pyjwt>=2.13.0",
+]
+
+[project.scripts]
+seonbi-talk = "seonbi_talk.server:main"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.3,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+asyncio_mode = "auto"
