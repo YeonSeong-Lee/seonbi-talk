@@ -1,0 +1,33 @@
+# Caddy 자동 TLS 리버스 프록시 설정.
+#
+# 일반 compose 브리지 네트워크를 통해 서비스명 `app`(포트 8000)으로 접속한다
+# (src/seonbi_talk/app.py 가 0.0.0.0 에 바인딩하므로 별도 네트워크 우회가
+# 필요 없다).
+#
+# 주의: FastMCP 는 (server.py 에서 host 를 지정하지 않아 기본값 127.0.0.1 로
+# 생성되므로) DNS-rebinding 방지를 자동 활성화해 요청의 Host 헤더가
+# 127.0.0.1/localhost 패턴일 때만 통과시킨다 — 이건 실제 바인딩 주소와 무관하게
+# Starlette 앱 내부에서 검사하는 값이다. Caddy 가 원본 공개 도메인의 Host
+# 헤더를 그대로 전달하면 app 이 요청을 거부하므로, header_up 으로 Host 를
+# localhost 로 재작성한다.
+
+{
+	email {$CADDY_EMAIL}
+}
+
+{$PUBLIC_URL} {
+	encode gzip
+
+	reverse_proxy app:8000 {
+		header_up Host localhost:8000
+		header_up X-Forwarded-Host {$PUBLIC_URL}
+		header_up X-Forwarded-Proto https
+	}
+
+	# 메타데이터 전용 access 로그 — Caddy 기본 로그 포맷은 요청/응답 바디를
+	# 남기지 않는다 (URL·상태코드·소요시간 등만 기록). 무저장 원칙 준수.
+	log {
+		output stdout
+		format json
+	}
+}

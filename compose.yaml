@@ -1,0 +1,67 @@
+# docker compose up 만으로 공개 HTTPS 커넥터 URL이 준비되도록 하는 배포 구성 (AC11).
+#
+# 서비스 2개:
+# - app: seonbi-talk 프로덕션 진입점(src/seonbi_talk/app.py) — OAuth(무상태 JWT)
+#   + FastMCP Streamable HTTP 를 하나의 ASGI 앱으로 결합, 0.0.0.0:8000 바인딩.
+#   read-only rootfs + tmpfs(/tmp) + 볼륨 없음(무저장 원칙) + non-root.
+# - caddy: 자동 TLS 리버스 프록시. 일반 브리지 네트워크로 `app:8000` 에 접속한다
+#   (app.py 가 자체 uvicorn 으로 구동되어 0.0.0.0 바인딩이 가능해졌으므로, 과거
+#   127.0.0.1 전용 바인딩 때 필요했던 network_mode 사이드카 우회가 더 이상
+#   필요 없다). FastMCP 의 DNS-rebinding 방지 때문에 Caddy 가 Host 헤더를
+#   `localhost:8000` 으로 재작성해야 하는 점은 여전하다 — deploy/Caddyfile 참고.
+#
+# 대안 배포(도메인 없이 공개 IP 노출을 피하고 싶을 때): deploy/cloudflare-tunnel.md
+# 참고 — caddy 서비스 대신 cloudflared 사이드카로 교체 가능.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: seonbi-talk:latest
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # 경고: 이 서비스에 절대 `ports:`(호스트 포트 게시)를 추가하지 말 것.
+    # Caddy 가 DNS-rebinding 방지를 위해 Host 헤더를 `localhost:8000` 으로 재작성해
+    # 주는데(위 상단 주석·deploy/Caddyfile 참고), 이는 app 이 Caddy 를 거치지 않고는
+    # 도달할 수 없다는 네트워크 격리(expose 전용) 전제 위에서만 유효한 보호다. `ports:`
+    # 로 8000을 직접 게시하면 Caddy 의 Host 재작성을 우회해 FastMCP 의 DNS-rebinding
+    # 방지가 그대로 무력화된다 — 반드시 `expose` 만 사용할 것.
+    expose:
+      - "8000"
+    environment:
+      AUTH_MODE: ${AUTH_MODE:-oauth}
+      PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL 이 설정되지 않았습니다 (.env 확인)}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 이 설정되지 않았습니다 (.env 확인)}
+      OAUTH_USER_ID: ${OAUTH_USER_ID:?OAUTH_USER_ID 가 설정되지 않았습니다 (.env 확인)}
+      OAUTH_PASSWORD_HASH: ${OAUTH_PASSWORD_HASH:?OAUTH_PASSWORD_HASH 가 설정되지 않았습니다 (.env 확인)}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      THICK_MODEL: ${THICK_MODEL:-}
+      DAILY_REQUEST_CAP: ${DAILY_REQUEST_CAP:-}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL 이 설정되지 않았습니다 (.env 확인)}
+      CADDY_EMAIL: ${CADDY_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  # TLS 인증서/ACME 계정 저장용 — 사용자 대화 콘텐츠와 무관, 무저장 원칙 대상 아님.
+  caddy_data:
+  caddy_config:
