@@ -22,6 +22,11 @@
 		header_up Host localhost:8000
 		header_up X-Forwarded-Host {$PUBLIC_URL}
 		header_up X-Forwarded-Proto https
+		# 클라이언트가 보낸 X-Forwarded-For 를 이어붙이지 않고 실제 피어 IP 로
+		# 교체한다. uvicorn(forwarded_allow_ips="*")은 XFF 의 가장 왼쪽 값을
+		# 클라이언트 IP 로 채택하므로, 교체하지 않으면 공격자가 임의 헤더로
+		# per-IP rate limit 버킷과 access 로그의 client_ip 를 조작할 수 있다.
+		header_up X-Forwarded-For {remote_host}
 	}
 
 	# 메타데이터 전용 access 로그 — Caddy 기본 로그 포맷은 요청/응답 바디를

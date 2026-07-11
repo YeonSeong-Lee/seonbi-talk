@@ -38,6 +38,13 @@ def _allowed_redirect_hosts() -> frozenset[str]:
 def _is_allowed_redirect_uri(uri: str) -> bool:
     if not isinstance(uri, str) or not uri:
         return False
+    # 심층방어: 백슬래시·공백·제어문자가 든 URI 는 파서마다(urlparse vs 브라우저의
+    # WHATWG) authority 해석이 갈릴 수 있다 — 예: "https://evil.com\@claude.ai/cb"
+    # 를 urlparse 는 host=claude.ai 로 본다. 응답 단계의 헤더 인코딩에 안전을
+    # 의존하지 않도록 등록 시점에 거부한다. 정상 redirect_uri 에는 이런 문자가
+    # 등장할 일이 없다.
+    if any(ch == "\\" or ch.isspace() or ord(ch) < 0x20 for ch in uri):
+        return False
     parsed = urlparse(uri)
     host = (parsed.hostname or "").lower()
     if host not in _allowed_redirect_hosts():

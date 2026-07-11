@@ -359,6 +359,27 @@ def test_register_rejects_disallowed_redirect_host(settings: AuthSettings) -> No
     assert resp.json()["error"] == "invalid_client_metadata"
 
 
+def test_register_rejects_redirect_uri_with_parser_confusing_characters(
+    settings: AuthSettings,
+) -> None:
+    """백슬래시/공백/제어문자 URI 는 urlparse 와 브라우저(WHATWG)의 authority 해석이
+    갈릴 수 있으므로 등록 시점에 거부한다 — Location 헤더 인코딩에 의존하지 않는다."""
+    app = _build_app(settings)
+    client = TestClient(app)
+    for uri in (
+        "https://evil.com\\@claude.ai/cb",
+        "https://claude.ai/cb\\x",
+        "https://claude.ai/cb path",
+        "https://claude.ai/cb\tx",
+        "https://claude.ai/cb\nx",
+    ):
+        resp = client.post(
+            "/register", json={"redirect_uris": [uri], "client_name": "confusing"}
+        )
+        assert resp.status_code == 400, uri
+        assert resp.json()["error"] == "invalid_client_metadata"
+
+
 def test_register_allows_localhost_dev_redirect(settings: AuthSettings) -> None:
     app = _build_app(settings)
     client = TestClient(app)
